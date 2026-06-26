@@ -12,7 +12,11 @@ Run:
 import streamlit as st
 import numpy as np
 import pandas as pd
-import joblib, pickle, io, os
+import pickle, io, os
+try:
+    import joblib
+except ModuleNotFoundError:
+    joblib = None          # handled gracefully where used
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 import seaborn as sns
@@ -265,12 +269,26 @@ def make_synthetic_data(n=2000, seed=42):
     y = np.array(labels)
     return X, y
 
-@st.cache_resource
-def load_model_file(path):
+def _safe_load(file_or_path):
+    """Load a .pkl/.joblib model — uses joblib if available, else pickle."""
+    if joblib is not None:
+        try:
+            return joblib.load(file_or_path)
+        except Exception:
+            pass
     try:
-        return joblib.load(path)
+        if isinstance(file_or_path, (str, bytes, os.PathLike)):
+            with open(file_or_path, "rb") as f:
+                return pickle.load(f)
+        else:
+            file_or_path.seek(0)
+            return pickle.load(file_or_path)
     except Exception:
         return None
+
+@st.cache_resource
+def load_model_file(path):
+    return _safe_load(path)
 
 
 # ═══════════════════════════════════════════════════════
@@ -342,8 +360,11 @@ model = None
 
 if uploaded:
     try:
-        model = joblib.load(uploaded)
-        st.toast("✅ Model loaded from uploaded file", icon="🏦")
+        model = _safe_load(uploaded)
+        if model is not None:
+            st.toast("✅ Model loaded from uploaded file", icon="🏦")
+        else:
+            st.error("Could not load model. Ensure it is a valid GaussianNB .pkl file.")
     except Exception as e:
         st.error(f"Could not load: {e}")
 
