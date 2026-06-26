@@ -13,16 +13,25 @@ import streamlit as st
 import numpy as np
 import pandas as pd
 import pickle, io, os
-try:
-    import joblib
-except ModuleNotFoundError:
-    joblib = None          # handled gracefully where used
-import matplotlib.pyplot as plt
-import matplotlib.patches as mpatches
-import seaborn as sns
 import warnings
 warnings.filterwarnings("ignore")
 
+# ── Optional joblib (falls back to pickle) ──────────────
+try:
+    import joblib
+except ModuleNotFoundError:
+    joblib = None
+
+# ── Matplotlib (non-interactive backend for cloud) ──────
+import matplotlib
+matplotlib.use("Agg")          # must be set before pyplot import
+import matplotlib.pyplot as plt
+import matplotlib.patches as mpatches
+
+# ── Seaborn ─────────────────────────────────────────────
+import seaborn as sns
+
+# ── scikit-learn ─────────────────────────────────────────
 from sklearn.naive_bayes import GaussianNB
 from sklearn.model_selection import train_test_split, cross_val_score, learning_curve
 from sklearn.metrics import (
@@ -32,6 +41,9 @@ from sklearn.metrics import (
     ConfusionMatrixDisplay,
 )
 from sklearn.preprocessing import label_binarize
+from sklearn.calibration import calibration_curve
+
+# ── SciPy ───────────────────────────────────────────────
 from scipy.stats import norm
 
 
@@ -615,7 +627,6 @@ with t2:
     # ── Calibration curve ──
     sec("Probability Calibration  (Attrited class)")
     fig, ax = plt.subplots(figsize=(11, 3.5))
-    from sklearn.calibration import calibration_curve
     try:
         frac_pos, mean_pred = calibration_curve(y_te, y_prob[:,0],
                                                  pos_label=0, n_bins=10)
